@@ -1,0 +1,84 @@
+# Starter Account hierarchy. `when` (optional) is a rule expression over facts and design values.
+# Members marked placeholder: true are structure only; the client's chart of accounts replaces them.
+accounts:
+  - name: Net_Income
+    alias: Net Income
+    account_type: revenue
+    children:
+      - name: Gross_Margin
+        alias: Gross Margin
+        account_type: revenue
+        children:
+          - name: Total_Revenue
+            alias: Total Revenue
+            account_type: revenue
+            children:
+              - {name: Revenue_PH_01, alias: Revenue line 1, account_type: revenue, placeholder: true}
+              - {name: Revenue_PH_02, alias: Revenue line 2, account_type: revenue, placeholder: true}
+          - name: Total_COGS
+            alias: Total Cost of Sales
+            account_type: expense
+            consolidation: "-"
+            children:
+              - {name: COGS_PH_01, alias: Cost of sales line 1, account_type: expense, placeholder: true}
+      - name: Total_Opex
+        alias: Total Operating Expenses
+        account_type: expense
+        consolidation: "-"
+        children:
+          - name: Total_Compensation
+            alias: Total Compensation
+            account_type: expense
+            children:
+              - {name: Salaries, alias: Salaries and Wages, account_type: expense, placeholder: true}
+              - {name: Benefits, alias: Benefits, account_type: expense, placeholder: true}
+          - {name: Travel, alias: Travel and Entertainment, account_type: expense, placeholder: true}
+          - {name: Facilities, alias: Facilities, account_type: expense, placeholder: true}
+          - {name: Other_Opex, alias: Other Operating Expenses, account_type: expense, placeholder: true}
+          - name: Allocations_In
+            alias: Allocations In
+            account_type: expense
+            when: "allocations"
+            children:
+              - {name: Alloc_Shared_Services, alias: Shared Services Allocation, account_type: expense}
+  - name: Balance_Sheet
+    alias: Balance Sheet
+    account_type: asset
+    consolidation: "~"
+    when: "'financials' in (epbcs_modules or []) or 'balance sheet' in (statements or [])"
+    children:
+      - name: Total_Assets
+        alias: Total Assets
+        account_type: asset
+        children:
+          - {name: Assets_PH_01, alias: Asset line 1, account_type: asset, placeholder: true}
+      - name: Total_Liabilities
+        alias: Total Liabilities
+        account_type: liability
+        children:
+          - {name: Liabilities_PH_01, alias: Liability line 1, account_type: liability, placeholder: true}
+      - name: Total_Equity
+        alias: Total Equity
+        account_type: equity
+        children:
+          - {name: Equity_PH_01, alias: Equity line 1, account_type: equity, placeholder: true}
+  - name: Statistics
+    alias: Statistics and Drivers
+    account_type: saved assumption
+    consolidation: "~"
+    data_storage: label only
+    children:
+      - {name: Headcount, alias: Headcount, account_type: saved assumption}
+      - {name: FTE, alias: Full-time Equivalents, account_type: saved assumption, when: "'workforce' in (epbcs_modules or [])"}
+      - {name: Driver_PH_01, alias: Driver 1, account_type: saved assumption, placeholder: true, when: "driver_based"}
+      - {name: Alloc_Basis, alias: Allocation Basis, account_type: saved assumption, when: "allocations"}
+      - {name: FX_Rate_Avg, alias: Average FX Rate, account_type: saved assumption, when: "multicurrency and platform == 'essbase'"}
+      - {name: FX_Rate_End, alias: Ending FX Rate, account_type: saved assumption, when: "multicurrency and platform == 'essbase'"}
+  - name: Ratios
+    alias: Ratios
+    account_type: saved assumption
+    consolidation: "~"
+    data_storage: label only
+    children:
+      - {name: Gross_Margin_Pct, alias: Gross Margin %, account_type: saved assumption, ratio: true, formula: "Gross_Margin / Total_Revenue"}
+      - {name: Opex_Pct_Revenue, alias: Opex % of Revenue, account_type: saved assumption, ratio: true, formula: "Total_Opex / Total_Revenue"}

@@ -1,0 +1,100 @@
+# Member property rules (scope: member). Applied to every member; logged as one summary each.
+# Names: facts, design values, dim_name, dim_type, density, name, is_leaf, is_root, account_type,
+# primary_storage, is_ratio.
+scope: member
+rules:
+  - id: MEM-001
+    log: false
+    when: "dim_type == 'time' and not is_leaf and primary_storage in ['BSO', 'hybrid'] and data_storage == 'store'"
+    then: {data_storage: "dynamic calc"}
+    statement: "Period parents (quarters, year total) are dynamic calc."
+    rationale: "Dense parents calculate on retrieval at almost no cost and shrink the block."
+    source: practice
+
+  - id: MEM-002
+    log: false
+    when: "dim_type == 'accounts' and not is_leaf and primary_storage in ['BSO', 'hybrid'] and data_storage == 'store'"
+    then: {data_storage: "dynamic calc"}
+    statement: "Account parents are dynamic calc."
+    rationale: "Dense parents calculate on retrieval; fewer stored cells per block."
+    source: practice
+
+  - id: MEM-003
+    log: false
+    when: "primary_storage == 'hybrid' and density == 'sparse' and not is_leaf and dim_type in ['entity', 'generic'] and data_storage == 'store'"
+    then: {data_storage: "dynamic calc"}
+    statement: "Sparse parents in aggregating dimensions are dynamic calc (hybrid)."
+    rationale: "Hybrid mode aggregates sparse parents on the fly, which removes batch aggregation after every load."
+    source: "Oracle Essbase hybrid mode guidance"
+
+  - id: MEM-004
+    log: false
+    when: "dim_type in ['scenario', 'version', 'currency', 'years']"
+    then: {consolidation: "~"}
+    statement: "Scenario, Version, Currency and Years members do not consolidate (~)."
+    rationale: "Adding Actual to Plan, or USD to GBP, is meaningless."
+    source: practice
+
+  - id: MEM-005
+    log: false
+    when: "is_root and dim_type in ['scenario', 'version', 'currency', 'years']"
+    then: {data_storage: "label only"}
+    statement: "Roots of non-aggregating dimensions are label only."
+    rationale: "Nothing should be stored or shown at the top of these dimensions."
+    source: practice
+
+  - id: MEM-006
+    log: false
+    when: "account_type in ['asset', 'liability', 'equity']"
+    then: {time_balance: balance, skip: missing}
+    statement: "Balance sheet accounts use time balance last (balance), skipping missing."
+    rationale: "Quarter and year totals of balances show the closing balance, not a sum."
+    source: practice
+
+  - id: MEM-007
+    log: false
+    when: "account_type in ['revenue', 'expense']"
+    then: {time_balance: flow}
+    statement: "Income statement accounts are flow."
+    rationale: "Totals over time are sums."
+    source: practice
+
+  - id: MEM-008
+    log: false
+    when: "account_type == 'expense'"
+    then: {variance_reporting: expense}
+    statement: "Expense accounts are flagged for expense variance reporting."
+    rationale: "Actual above plan shows as unfavourable for expenses."
+    source: practice
+
+  - id: MEM-009
+    log: false
+    when: "account_type in ['revenue', 'asset', 'liability', 'equity']"
+    then: {variance_reporting: non-expense}
+    statement: "Non-expense accounts use non-expense variance reporting."
+    rationale: "Actual above plan is favourable for revenue."
+    source: practice
+
+  - id: MEM-010
+    log: false
+    when: "account_type == 'saved assumption'"
+    then: {consolidation: "~", time_balance: balance}
+    statement: "Driver and statistical accounts do not consolidate and use balance over time."
+    rationale: "Rates and headcount must not be summed across members or periods."
+    source: practice
+
+  - id: MEM-011
+    log: false
+    when: "is_ratio"
+    then: {data_storage: "dynamic calc", two_pass: true, consolidation: "~", time_balance: flow}
+    statement: "Ratio accounts are dynamic calc, two-pass and non-consolidating."
+    rationale: "Ratios must be calculated after their components are aggregated."
+    source: "Oracle Essbase DBAG: two-pass calculation"
+
+  - id: MEM-012
+    log: false
+    when: "primary_storage == 'ASO' and dim_type != 'accounts' and data_storage == 'dynamic calc'"
+    then: {data_storage: store}
+    statement: "ASO stored-hierarchy members keep stored storage (no BSO dynamic calc)."
+    rationale: "Dynamic calc storage is a BSO property; ASO aggregates stored hierarchies itself."
+    source: "Oracle Essbase DBAG: ASO outlines"

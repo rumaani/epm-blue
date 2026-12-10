@@ -1,0 +1,10 @@
+Contoso Telecom - margin reporting cube (synthetic sample)
+
+We want an Essbase cube on OCI for read-only margin reporting and ad hoc analysis in Smart View.
+Data arrives from Snowflake: roughly 250 million rows per year at customer, product and channel level.
+There are about 2 million customers, 3,000 products and 12 channels.
+Reporting is by month, quarter and year, with 5 years of history.
+Users only report; there is no data input or budgeting in this cube.
+Queries should return within 10 seconds for 300 concurrent users.
+Access is restricted by region: sales managers only see their own region.
+Data refreshes daily after the warehouse load completes.

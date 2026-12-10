@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPM Blueprint Generator</title>
+<style>
+  :root { --ink:#1d2433; --quiet:#5b6475; --line:#dde1e8; --bg:#f6f7f9; --accent:#1f4e9c; --accent-bg:#e8eef9;
+          --warn:#9a6200; --warn-bg:#fdf3e1; --err:#a32020; --err-bg:#fbe9e9; --ok:#1f7a3f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:14px; }
+  header h1 { font-size:17px; margin:0; } header span { color:var(--quiet); font-size:13px; }
+  .wrap { display:grid; grid-template-columns:240px 1fr; min-height:calc(100vh - 52px); }
+  nav { background:#fff; border-right:1px solid var(--line); padding:16px; }
+  nav h2, section h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--quiet); margin:0 0 10px; }
+  nav ul { list-style:none; padding:0; margin:0 0 18px; }
+  nav li { padding:7px 10px; border-radius:6px; cursor:pointer; }
+  nav li.active { background:var(--accent-bg); color:var(--accent); font-weight:600; }
+  nav li:hover:not(.active) { background:var(--bg); }
+  main { padding:20px 28px 60px; max-width:1100px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:18px; }
+  section h2 .n { display:inline-block; width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; text-align:center; line-height:20px; margin-right:6px; font-size:11px; }
+  textarea { width:100%; min-height:150px; font:13px/1.5 ui-monospace, Menlo, Consolas, monospace; padding:10px; border:1px solid var(--line); border-radius:6px; }
+  input[type=text], select { padding:7px 9px; border:1px solid var(--line); border-radius:6px; font:inherit; min-width:220px; }
+  button { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .muted { color:var(--quiet); font-size:13px; }
+  .chips span { display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:12px; margin:2px 4px 2px 0; font-size:12px; color:var(--quiet); }
+  .q { border-top:1px solid var(--line); padding:12px 0; display:grid; grid-template-columns:1fr 260px; gap:14px; }
+  .q:first-child { border-top:0; } .q b { display:block; } .q .why { color:var(--quiet); font-size:12.5px; margin-top:2px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--quiet); font-weight:600; }
+  td:first-child, td:nth-child(3) { white-space:nowrap; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11.5px; }
+  .low { background:var(--warn-bg); color:var(--warn); } .high { background:#e9f5ee; color:var(--ok); }
+  .error { background:var(--err-bg); color:var(--err); } .warning { background:var(--warn-bg); color:var(--warn); } .info { background:var(--bg); color:var(--quiet); }
+  .cubes { display:flex; gap:12px; flex-wrap:wrap; margin:6px 0 14px; }
+  .cube { border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-width:160px; }
+  .cube b { font-size:15px; } .files a { display:inline-block; margin:2px 10px 2px 0; color:var(--accent); font-size:13px; }
+  .empty { color:var(--quiet); padding:40px 0; text-align:center; }
+  details summary { cursor:pointer; color:var(--accent); margin:8px 0; }
+</style>
+</head>
+<body>
+<header><h1>EPM Blueprint Generator</h1><span>Essbase / EPBCS design from requirement text · runs locally</span></header>
+<div class="wrap">
+  <nav>
+    <h2>Engagements</h2>
+    <ul id="list"></ul>
+    <h2>New engagement</h2>
+    <input type="text" id="newAlias" placeholder="e.g. acme-fpa" style="min-width:0;width:100%">
+    <div class="row"><button id="create">Create</button></div>
+  </nav>
+  <main id="main"><div class="empty">Create or pick an engagement to start.</div></main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let current = null;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)} : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+async function loadList() {
+  const items = await api("/api/engagements");
+  $("#list").innerHTML = items.map(a => `<li class="${a===current?"active":""}" data-a="${esc(a)}">${esc(a)}</li>`).join("") || '<li class="muted">None yet</li>';
+  document.querySelectorAll("#list li[data-a]").forEach(li => li.onclick = () => open(li.dataset.a));
+}
+$("#create").onclick = async () => {
+  const alias = $("#newAlias").value.trim(); if (!alias) return;
+  try { await api("/api/engagements", {alias}); $("#newAlias").value=""; await open(alias); } catch(e) { alert(e.message); }
+};
+async function open(alias) {
+  current = alias; await loadList();
+  const e = await api(`/api/engagements/${alias}`);
+  $("#main").innerHTML = `
+  <section><h2><span class="n">1</span>Requirement text</h2>
+    <p class="muted">Paste the client's words exactly as written (RFP, SOW, workshop notes). Each paste is kept in the engagement's inputs folder and every run reads all of them.</p>
+    <textarea id="text" placeholder="Paste requirement text here"></textarea>
+    <div class="row"><button id="add">Add text</button><span class="chips" id="inputs">${e.inputs.map(i=>`<span>${esc(i)}</span>`).join("") || '<span>no inputs yet</span>'}</span></div>
+  </section>
+  <section><h2><span class="n">2</span>Questions</h2>
+    <p class="muted">The most important gaps, a few at a time. Unanswered questions use the default, and the design marks those decisions as low confidence.</p>
+    <div id="qs" class="muted">${e.inputs.length ? "Loading…" : "Add requirement text first."}</div>
+  </section>
+  <section><h2><span class="n">3</span>Generate</h2>
+    <div class="row" style="margin-top:0"><button id="run" ${e.inputs.length?"":"disabled"}>Generate design pack</button>
+    <span class="muted">${e.latest_run ? "Latest run: " + esc(e.latest_run) : "No runs yet"} · LLM: ${esc(e.config.llm?.provider || "heuristic")}</span></div>
+    <div id="result"></div>
+  </section>`;
+  $("#add").onclick = async () => {
+    const text = $("#text").value.trim(); if (!text) return;
+    await api(`/api/engagements/${alias}/inputs`, {text}); await open(alias);
+  };
+  $("#run").onclick = runPack;
+  if (e.inputs.length) analyze();
+}
+async function analyze() {
+  try {
+    const a = await api(`/api/engagements/${current}/analyze`, {limit:5});
+    const facts = Object.entries(a.facts).filter(([k,v]) => v.source !== "assumed");
+    let h = `<p class="muted">${esc(a.log.at(-1))}</p>`;
+    if (!a.questions.length) h += `<p>No open questions. Generate the pack.</p>`;
+    h += a.questions.map(q => `<div class="q"><div><b>${esc(q.question)}</b><div class="why">${esc(q.why)}</div></div><div>${
+      q.options.length ? `<select data-k="${q.key}"><option value="">default: ${esc(q.default)}</option>${q.options.map(o=>`<option>${esc(o)}</option>`).join("")}</select>`
+                       : `<input type="text" data-k="${q.key}" placeholder="default: ${esc(JSON.stringify(q.default))}">`}</div></div>`).join("");
+    if (a.questions.length) h += `<div class="row"><button id="save">Save answers and ask again</button></div>`;
+    h += `<details><summary>Known facts (${facts.length})</summary><table><tr><th>Fact</th><th>Value</th><th>Source</th></tr>${
+      facts.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(Array.isArray(v.value)? v.value.join(", ") : v.value)}</td><td>${esc(v.source)}</td></tr>`).join("")}</table></details>`;
+    h += `<details><summary>Requirements found (${a.requirements.length})</summary><table><tr><th>ID</th><th>Requirement</th><th>Categories</th></tr>${
+      a.requirements.map(r => `<tr><td>${r.id}</td><td>${esc(r.text)}</td><td>${esc(r.categories.join(", "))}</td></tr>`).join("")}</table></details>`;
+    $("#qs").innerHTML = h;
+    const save = $("#save");
+    if (save) save.onclick = async () => {
+      const answers = {}; document.querySelectorAll("#qs [data-k]").forEach(el => { if (el.value.trim()) answers[el.dataset.k] = el.value.trim(); });
+      if (!Object.keys(answers).length) return alert("No answers entered. Defaults will be used when you generate.");
+      await api(`/api/engagements/${current}/answers`, {answers}); analyze();
+    };
+  } catch(e) { $("#qs").innerHTML = `<span class="pill error">${esc(e.message)}</span>`; }
+}
+async function runPack() {
+  $("#run").disabled = true; $("#result").innerHTML = `<p class="muted">Generating…</p>`;
+  try {
+    const r = await api(`/api/engagements/${current}/run`, {});
+    const zip = r.files.find(f => f.endsWith(".zip"));
+    const order = {error:0, warning:1, info:2};
+    $("#result").innerHTML = `
+      <p class="muted">${esc(r.log.at(-1))}</p>
+      <div class="cubes">${r.cubes.map(c => `<div class="cube"><b>${esc(c.name)}</b><div class="muted">${esc(c.storage)} · ${esc(c.purpose)}</div></div>`).join("")}</div>
+      <div class="files"><a href="/api/engagements/${current}/runs/${r.run}/${zip}">Download pack (.zip)</a>
+        <a href="/api/engagements/${current}/runs/${r.run}/design.docx">design.docx</a>
+        <a href="/api/engagements/${current}/runs/${r.run}/open_questions.xlsx">open_questions.xlsx</a></div>
+      <h3>Findings</h3><table><tr><th>Level</th><th>Finding</th></tr>${
+        r.findings.sort((a,b)=>order[a.level]-order[b.level]).map(f => `<tr><td><span class="pill ${f.level}">${f.level}</span></td><td>${esc(f.message)}</td></tr>`).join("")}</table>
+      <h3>Dimensions</h3><table><tr><th>#</th><th>Dimension</th><th>Type</th><th>Density</th><th>ASO hierarchy</th><th>Est. members</th></tr>${
+        r.dimensions.map((d,i) => `<tr><td>${i+1}</td><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.density||"")}</td><td>${esc(d.aso||"")}</td><td>${esc(d.members||"")}</td></tr>`).join("")}</table>
+      <h3>Decisions</h3><table><tr><th>ID</th><th>Decision</th><th>Rule</th><th>Confidence</th></tr>${
+        r.decisions.map(d => `<tr><td>${d.id}</td><td>${esc(d.statement)}</td><td>${esc(d.rule)}</td><td><span class="pill ${d.confidence}">${d.confidence}</span></td></tr>`).join("")}</table>`;
+  } catch(e) { $("#result").innerHTML = `<span class="pill error">${esc(e.message)}</span>`; }
+  $("#run").disabled = false;
+}
+loadList();
+</script>
+</body>
+</html>

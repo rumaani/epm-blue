@@ -1,0 +1,26 @@
+# Platform limits and naming rules used by validators.
+# Each value records where it came from. CHECK THESE against the client's release before an
+# engagement; Oracle changes limits between releases.
+checked_against: "Essbase 21c / EPM Cloud docs as understood Dec 2026 - re-verify"
+sizing:
+  block_size_min_bytes: 8192      # Oracle DBAG guidance: 8 KB to 100 KB block size
+  block_size_max_bytes: 102400
+  potential_blocks_warn: 1000000000   # practice: above 1e9 potential blocks, revisit dense/sparse
+  max_dimensions_warn: 12             # practice
+  max_dense_warn: 3                   # practice
+naming:
+  max_member_length: 80               # Planning member names; Essbase classic limit 80 bytes (verify per release)
+  illegal_leading: ["@", "\\", "{", "}", ",", "-", "=", "<", "(", ")", ".", "+", "'", "\"", "_", "|"]
+  illegal_chars: ["\t", "\"", "[", "]"]
+  reserved_words: ["#MISSING", "#MI", "ALL", "AND", "ASSIGN", "AVERAGE", "CALC", "CALCMBR", "COPYFORWARD",
+                   "CROSSDIM", "CURMBRNAME", "DIM", "DIMNAME", "DIV", "DYNAMIC", "EMPTYPARM", "EQ", "EQOP",
+                   "EXCEPT", "EXP", "EXPERROR", "FLOAT", "FUNCTION", "GE", "GEN", "GENRANGE", "GROUP", "GT",
+                   "ID", "IDERROR", "INTEGER", "LE", "LEVELRANGE", "LOOPBLOCK", "LOOPPARMS", "LT", "MBR",
+                   "MBRNAME", "MBRONLY", "MINUS", "MISSING", "MUL", "MULOP", "NE", "NON", "NONINPUT", "NOT",
+                   "OR", "PAREN", "PARENPARM", "PERCENT", "PLUS", "RELOP", "SET", "SKIPBOTH", "SKIPMISSING",
+                   "SKIPNONE", "SKIPZERO", "TO", "TOLOCALRATE", "TRAILMISSING", "TRAILSUM", "UMINUS", "UPPER",
+                   "VARORXMBR", "XMBRONLY", "$$UNIVERSE$$"]
+epbcs:
+  required_dimensions: [Account, Entity, Period, Years, Scenario, Version]
+  multicurrency_dimension: Currency
+  max_cube_name_length: 8             # Planning custom cube names (verify)

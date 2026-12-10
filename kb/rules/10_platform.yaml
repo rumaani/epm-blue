@@ -1,0 +1,92 @@
+# Platform and cube topology rules (scope: app).
+# `when` is evaluated over the facts plus every design value set by earlier rules.
+# `then` sets design values. `statement` becomes the decision record ({name} is filled in).
+# Rules run top to bottom; a later rule can overwrite a value set by an earlier one.
+scope: app
+rules:
+  # ---------------------------------------------------------------- EPBCS
+  - id: PLAT-EP-001
+    when: "platform == 'epbcs'"
+    then: {primary_storage: hybrid, primary_cube: PLN, primary_purpose: input}
+    statement: "Input cube {primary_cube} is a BSO Planning cube with hybrid aggregation (dynamic sparse upper levels)."
+    rationale: "Planning input needs write-back and procedural calcs (BSO). Current EPM Cloud Planning runs hybrid Essbase, so sparse parents can be dynamic, which cuts aggregation time."
+    source: "Oracle EPM Cloud Planning admin guide (verify hybrid status for the client's pod)"
+
+  - id: PLAT-EP-002
+    when: "platform == 'epbcs' and len(epbcs_modules) > 0"
+    then: {app_type: module}
+    statement: "Use the EPBCS {epbcs_modules} module(s) rather than a fully custom application."
+    rationale: "Modules deliver dimensions, forms, rules and dashboards for standard processes, which shortens the build. Custom cubes can still be added alongside."
+    source: practice
+
+  - id: PLAT-EP-003
+    when: "platform == 'epbcs' and len(epbcs_modules) == 0"
+    then: {app_type: custom}
+    statement: "Build a custom Planning application (no modules)."
+    rationale: "Nothing in the requirements matches a module's predefined process; custom keeps the design lean."
+    source: practice
+
+  - id: PLAT-EP-004
+    when: "platform == 'epbcs' and (purpose == 'reporting' or (data_volume_rows or 0) >= 5000000 or (user_count or 0) >= 200 or adhoc_analysis)"
+    then: {reporting_cube: true, reporting_storage: ASO, reporting_cube_name: REP}
+    statement: "Add an ASO reporting cube {reporting_cube_name}, fed from {primary_cube} by data map / Smart Push."
+    rationale: "Keeps ad hoc and high-volume reporting off the input cube, so planners' saves and rules are not slowed by report queries."
+    source: practice
+
+  - id: PLAT-EP-005
+    when: "platform == 'epbcs' and intercompany"
+    then: {flag_intercompany: true}
+    statement: "Intercompany eliminations are in scope: confirm whether a consolidation application (FCCS) owns them; Planning only models planned intercompany."
+    rationale: "Planning cubes do not run statutory eliminations; mixing that into Planning is a frequent source of rework."
+    source: practice
+
+  # ---------------------------------------------------------------- Essbase
+  - id: PLAT-ES-001
+    when: "platform == 'essbase' and not write_back and purpose == 'reporting' and not allocations"
+    then: {primary_storage: ASO, primary_cube: Rpt, primary_purpose: reporting}
+    statement: "Primary cube {primary_cube} is ASO."
+    rationale: "Read-only reporting with no procedural calcs is the ASO use case: fast aggregation over large sparse data, small footprint."
+    source: "Oracle Essbase database administrator's guide: choosing ASO vs BSO"
+
+  - id: PLAT-ES-002
+    when: "platform == 'essbase' and (write_back or allocations or purpose != 'reporting')"
+    then: {primary_storage: hybrid, primary_cube: Plan, primary_purpose: input}
+    statement: "Primary cube {primary_cube} is BSO in hybrid mode."
+    rationale: "Write-back and procedural calcs need BSO; hybrid mode makes sparse parents dynamic, so batch aggregation shrinks or disappears."
+    source: "Oracle Essbase 21c hybrid mode documentation (verify for the target release)"
+
+  - id: PLAT-ES-003
+    when: "platform == 'essbase' and primary_storage == 'hybrid' and essbase_version == '11.1.2'"
+    then: {primary_storage: BSO}
+    statement: "Use classic BSO for {primary_cube}: the target release predates full hybrid support."
+    rationale: "Hybrid mode on 11.1.2.4 is limited; stay with stored aggregation and calc scripts."
+    source: practice
+
+  - id: PLAT-ES-004
+    when: "platform == 'essbase' and primary_storage != 'ASO' and ((data_volume_rows or 0) >= 10000000 or (user_count or 0) >= 200 or adhoc_analysis)"
+    then: {reporting_cube: true, reporting_storage: ASO, reporting_cube_name: Rpt}
+    statement: "Add ASO reporting cube {reporting_cube_name}, loaded from {primary_cube} by export/load or a transparent partition."
+    rationale: "Separates write-back and calc work from high-volume reporting."
+    source: practice
+
+  # ---------------------------------------------------------------- shared
+  - id: PLAT-ALL-001
+    when: "multicurrency and platform == 'epbcs'"
+    then: {currency_approach: "simplified multicurrency"}
+    statement: "Enable simplified multicurrency with {reporting_currency} as the reporting currency."
+    rationale: "Simplified multicurrency adds the Currency dimension, FX rate accounts and the conversion rule out of the box."
+    source: "Oracle EPM Cloud Planning admin guide: multicurrency"
+
+  - id: PLAT-ALL-002
+    when: "multicurrency and platform == 'essbase'"
+    then: {currency_approach: "Currency dimension with FX rate accounts"}
+    statement: "Model currency with a sparse Currency dimension (Local plus reporting currencies) and FX rate accounts, converted by calc script."
+    rationale: "Keeps conversion explicit and auditable; rates load monthly with actuals."
+    source: practice
+
+  - id: PLAT-ALL-003
+    when: "period_granularity == 'weekly'"
+    then: {weekly: true}
+    statement: "Period holds weeks under months (4-4-5 pattern assumed) because weekly detail was requested."
+    rationale: "Weeks multiply dense cells by about 4; keep weekly detail only where it is needed (consider a separate weekly cube)."
+    source: practice

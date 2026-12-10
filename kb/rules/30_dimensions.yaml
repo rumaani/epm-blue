@@ -1,0 +1,53 @@
+# Dimension rules (scope: dimension).
+# Names available: every fact and design value, plus dim_name, dim_type, primary_storage,
+# reporting_storage, stored_members, is_custom.
+scope: dimension
+rules:
+  - id: DIM-001
+    when: "primary_storage in ['BSO', 'hybrid'] and dim_type in ['accounts', 'time']"
+    then: {density: dense, order_weight: 10}
+    statement: "Dense dimensions: {dim_name}."
+    rationale: "Accounts and Period are populated for almost every combination that has data; dense keeps the block count low."
+    source: "Oracle Essbase DBAG: dense and sparse dimensions"
+
+  - id: DIM-002
+    when: "primary_storage in ['BSO', 'hybrid'] and dim_type not in ['accounts', 'time', 'attribute']"
+    then: {density: sparse, order_weight: 50}
+    statement: "Sparse dimensions: {dim_name}."
+    rationale: "Most combinations of these members hold no data."
+    source: "Oracle Essbase DBAG: dense and sparse dimensions"
+
+  - id: DIM-003
+    when: "primary_storage in ['BSO', 'hybrid'] and dim_type in ['scenario', 'version', 'years', 'currency']"
+    then: {order_weight: 90}
+    statement: "Placed last in the outline (non-aggregating sparse): {dim_name}."
+    rationale: "Hourglass order: dense first, aggregating sparse from smallest to largest, non-aggregating sparse last."
+    source: practice
+
+  - id: DIM-004
+    when: "(primary_storage == 'ASO' or reporting_storage == 'ASO') and dim_type == 'accounts'"
+    then: {hierarchy_type: dynamic}
+    statement: "Dynamic hierarchy in the ASO cube: {dim_name}."
+    rationale: "ASO accounts need unary operators and MDX formulas, which require a dynamic hierarchy."
+    source: "Oracle Essbase DBAG: ASO outline hierarchies"
+
+  - id: DIM-005
+    when: "(primary_storage == 'ASO' or reporting_storage == 'ASO') and dim_type not in ['accounts', 'attribute']"
+    then: {hierarchy_type: stored}
+    statement: "Stored hierarchy in the ASO cube: {dim_name}."
+    rationale: "Stored hierarchies aggregate fastest; only + and ~ operators are allowed, which fits these dimensions."
+    source: "Oracle Essbase DBAG: ASO outline hierarchies"
+
+  - id: DIM-006
+    when: "(primary_storage == 'ASO' or reporting_storage == 'ASO') and dim_type == 'time' and rolling_forecast"
+    then: {hierarchy_type: multiple}
+    statement: "Multiple hierarchies enabled in ASO so YTD or rolling members can be dynamic: {dim_name}."
+    rationale: "Rolling and to-date members need formulas, which need a dynamic hierarchy alongside the stored one."
+    source: practice
+
+  - id: DIM-007
+    when: "is_custom and (stored_members or 0) > 5000 and primary_storage in ['BSO', 'hybrid']"
+    then: {note: "Large sparse dimension: keep its upper levels dynamic (hybrid) and avoid storing alternate hierarchies."}
+    statement: "{dim_name} is large ({stored_members} members): upper levels dynamic, no stored alternates."
+    rationale: "Stored upper levels on large sparse dimensions drive block count and aggregation time."
+    source: practice

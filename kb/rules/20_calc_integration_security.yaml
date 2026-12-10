@@ -1,0 +1,110 @@
+# Calculation, integration and security rules (scope: app).
+scope: app
+rules:
+  # ---------------------------------------------------------------- calculation
+  - id: CALC-001
+    when: "primary_storage in ['BSO', 'hybrid'] and platform == 'epbcs'"
+    then: {calc_on_save: true}
+    statement: "Run calculations on form save, scoped to the form's POV; keep full aggregations for admin batch jobs."
+    rationale: "Scoped on-save rules keep saves fast for concurrent planners; full aggregations at peak cause contention."
+    source: practice
+
+  - id: CALC-002
+    when: "allocations"
+    then: {allocation_cube: primary}
+    statement: "Allocations run as procedural calcs in the BSO cube {primary_cube}, never in ASO."
+    rationale: "ASO has no procedural calc engine for multi-step allocations; route them to BSO and push results to reporting."
+    source: practice
+
+  - id: CALC-003
+    when: "rolling_forecast"
+    then: {rolling_window: true}
+    statement: "Drive the rolling {forecast_horizon_months}-month window with substitution variables (current month and year, forecast start) so forms and rules roll forward without edits."
+    rationale: "Substitution variables move the window each month with one change, instead of editing forms and rules."
+    source: practice
+
+  - id: CALC-004
+    when: "multicurrency"
+    then: {fx_calc: true}
+    statement: "Translate Local to reporting currencies with a currency conversion rule after data entry and after actuals load."
+    rationale: "Conversion must run whenever local-currency data or rates change."
+    source: practice
+
+  - id: CALC-005
+    when: "reporting_cube"
+    then: {push_to_reporting: true}
+    statement: "Move data from {primary_cube} to {reporting_cube_name} with a scheduled push (data map / Smart Push in EPBCS, export-load or partition in Essbase)."
+    rationale: "The reporting cube has no calc engine for the input logic; it receives calculated results."
+    source: practice
+
+  - id: CALC-006
+    when: "driver_based"
+    then: {driver_accounts: true}
+    statement: "Hold drivers (rates, volumes, headcount) as non-consolidating assumption accounts; calculate outputs with rules, not stored formulas, for large volumes."
+    rationale: "Driver accounts must not aggregate; rule-based calcs keep retrieval fast."
+    source: practice
+
+  - id: CALC-007
+    when: "seeding"
+    then: {seed_rule: true}
+    statement: "Provide a rule to seed plan/forecast from actuals or prior year, scoped by entity."
+    rationale: "Seeding gives planners a starting point and is requested in the text."
+    source: practice
+
+  # ---------------------------------------------------------------- integration
+  - id: INT-001
+    when: "platform == 'epbcs' and len(actuals_sources) > 0"
+    then: {integration_method: "EPM Data Integration"}
+    statement: "Load actuals and metadata from {actuals_sources} with EPM Data Integration, orchestrated by EPM Automate or Pipelines."
+    rationale: "Native tool with mapping, validation, audit and drill-through; scheduling through EPM Automate or Pipelines."
+    source: practice
+
+  - id: INT-002
+    when: "platform == 'essbase' and len(actuals_sources) > 0"
+    then: {integration_method: "load rules / SQL data sources with MaxL jobs"}
+    statement: "Load {actuals_sources} through Essbase load rules (SQL or file data sources) run by MaxL scripts from the scheduler."
+    rationale: "Standard Essbase loading; rules files keep mappings versioned."
+    source: practice
+
+  - id: INT-003
+    when: "platform == 'epbcs' and 'Oracle Fusion ERP Cloud' in actuals_sources"
+    then: {fusion_direct: true}
+    statement: "Use the direct Oracle ERP Cloud integration for Fusion actuals."
+    rationale: "Avoids file extracts and supports drill-through back to Fusion."
+    source: practice
+
+  - id: INT-004
+    when: "drill_through"
+    then: {drill_through_design: true}
+    statement: "Define drill-through from level-0 intersections to source detail (Data Integration landing area or source URL)."
+    rationale: "Requested in the requirements; needs consistent level-0 mapping keys."
+    source: practice
+
+  - id: INT-005
+    when: "metadata_source == 'EDMCS'"
+    then: {metadata_via_edm: true}
+    statement: "Maintain hierarchies in EDM and sync to the application; no manual outline edits in production."
+    rationale: "Governed metadata change with approvals and audit."
+    source: practice
+
+  # ---------------------------------------------------------------- security
+  - id: SEC-001
+    when: "security_by"
+    then: {secure_entity: true}
+    statement: "Secure the Entity dimension (access by {security_by}) using groups, not individual users."
+    rationale: "Group-based access by entity is the standard Planning/Essbase pattern and scales with reorganizations."
+    source: practice
+
+  - id: SEC-002
+    when: "approvals and platform == 'epbcs'"
+    then: {approval_units: true}
+    statement: "Approval units on Entity, promoting up the {entity_levels} hierarchy."
+    rationale: "Approvals follow the Entity hierarchy, so ownership and promotion path match the org."
+    source: practice
+
+  - id: SEC-003
+    when: "sox"
+    then: {audit_enabled: true}
+    statement: "Enable auditing (metadata, data, approvals, security), separate admin and planner roles, and run quarterly access reviews."
+    rationale: "SOX scope needs evidence of who changed what and segregation of duties."
+    source: practice

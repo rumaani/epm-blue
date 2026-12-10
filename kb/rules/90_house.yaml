@@ -1,0 +1,11 @@
+# House rules: your own conventions. Loaded after the standard packs, so a rule here with the
+# same id as a standard rule replaces it. Add rules in the same format as the other packs.
+# Keep `source: practice` (or cite the document) and a rationale a client would accept.
+scope: app
+rules:
+  - id: HOUSE-001
+    when: "platform == 'epbcs' and (user_count or 0) >= 500"
+    then: {peak_load_note: true}
+    statement: "Plan for peak concurrency of {user_count} users: stagger submission deadlines by region and keep on-save rules under a few seconds."
+    rationale: "Large planner populations converge on the last day of the cycle."
+    source: practice

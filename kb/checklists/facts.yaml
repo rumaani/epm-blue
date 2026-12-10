@@ -1,0 +1,193 @@
+# Required-facts checklist. Drives the question loop (stage 3).
+# Each fact the design depends on: what to ask, why it matters, and the default assumed
+# if nobody answers. `applies` limits a fact to a platform; `when` (optional) is a rule
+# expression that must be true for the question to be asked. Lower priority = asked first.
+version: "2026.12.1"
+facts:
+  - key: platform
+    type: choice
+    options: [epbcs, essbase]
+    question: "Is the target Oracle EPM Cloud Planning (EPBCS) or standalone Essbase?"
+    why: "Decides the whole application shape: Planning features (forms, approvals, rules) or a pure Essbase cube."
+    default: epbcs
+    priority: 1
+
+  - key: purpose
+    type: choice
+    options: [planning, reporting, both]
+    question: "Is this mainly for planning/forecast input, for reporting and analysis, or both?"
+    why: "Input needs a BSO or hybrid cube; heavy reporting usually adds an ASO reporting cube."
+    default: planning
+    priority: 2
+
+  - key: write_back
+    type: bool
+    question: "Will users enter or adjust data in the application (not just read it)?"
+    why: "Write-back rules out a pure ASO design for the input cube."
+    default: true
+    priority: 3
+
+  - key: custom_dimensions
+    type: list
+    question: "Which business dimensions do people plan or report by, beyond Account, Entity and Period? (e.g. Product, Customer, Channel, Project)"
+    why: "Every extra dimension multiplies cube size and form complexity."
+    default: []
+    priority: 4
+
+  - key: fiscal_start_month
+    type: choice
+    options: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+    question: "Which month does the fiscal year start in?"
+    why: "Sets the Period hierarchy order and the Years labels."
+    default: Jan
+    priority: 5
+
+  - key: period_granularity
+    type: choice
+    options: [monthly, weekly, daily]
+    question: "Is planning monthly, or does anything need weekly or daily detail?"
+    why: "Weekly periods change the time dimension, data volume and form design."
+    default: monthly
+    priority: 6
+
+  - key: currencies
+    type: list
+    question: "Which currencies are involved (local and reporting)?"
+    why: "Two or more currencies means multicurrency setup and FX rate loads."
+    default: [USD]
+    priority: 7
+
+  - key: reporting_currency
+    type: text
+    question: "What is the reporting currency?"
+    why: "All translated results roll up in this currency."
+    default: USD
+    priority: 8
+    when: "multicurrency"
+
+  - key: count_entity
+    type: int
+    question: "Roughly how many entities or cost centers are there at the lowest level?"
+    why: "Drives block count, security design and approval units."
+    default: 100
+    priority: 10
+
+  - key: count_account
+    type: int
+    question: "Roughly how many accounts or line items will be planned or reported?"
+    why: "Accounts is usually dense, so it drives block size directly."
+    default: 300
+    priority: 11
+
+  - key: user_count
+    type: int
+    question: "How many planners or report users, and how many at peak (e.g. the last day of the cycle)?"
+    why: "Concurrency affects calc design (on-save vs batch) and the security model."
+    default: 50
+    priority: 12
+
+  - key: history_years
+    type: int
+    question: "How many years of actuals history need to be in the application?"
+    why: "Sets the Years range and data volume."
+    default: 2
+    priority: 13
+
+  - key: plan_years
+    type: int
+    question: "How many future years are planned (budget year plus out-years)?"
+    why: "Sets the Years range and the forecast and plan scenarios' start and end."
+    default: 1
+    priority: 14
+
+  - key: approvals
+    type: bool
+    question: "Is there a formal submit/review/approve process for plans?"
+    why: "Approvals need planning units and a promotion path, usually built on Entity."
+    default: false
+    priority: 15
+    applies: [epbcs]
+
+  - key: actuals_sources
+    type: list
+    question: "Which systems supply actuals and metadata (ERP, HR, data warehouse, files)?"
+    why: "Determines Data Integration or load rule design and drill-through options."
+    default: ["Flat file"]
+    priority: 16
+
+  - key: load_frequency
+    type: choice
+    options: [daily, weekly, monthly]
+    question: "How often must actuals refresh during the cycle?"
+    why: "Drives job orchestration and whether loads run during user hours."
+    default: monthly
+    priority: 17
+
+  - key: security_by
+    type: text
+    question: "What restricts what a user can see or edit (e.g. their own cost centers, region, nothing)?"
+    why: "Decides which dimensions are secured and how many groups are needed."
+    default: entity
+    priority: 18
+
+  - key: data_volume_rows
+    type: int
+    question: "Roughly how many data rows per month or year arrive from the source (order of magnitude is fine)?"
+    why: "Large volumes point toward ASO for reporting."
+    default: 0
+    priority: 19
+    when: "purpose in ['reporting', 'both']"
+
+  - key: allocations
+    type: bool
+    question: "Are there cost allocations (shared services, overhead) to model?"
+    why: "Allocations need BSO procedural calcs; they decide where calculation logic lives."
+    default: false
+    priority: 20
+
+  - key: drill_through
+    type: bool
+    question: "Do users need to drill from the cube to source transactions?"
+    why: "Needs drill-through definitions in Data Integration or the source."
+    default: false
+    priority: 21
+
+  - key: sox
+    type: bool
+    question: "Are SOX or other audit controls in scope for this application?"
+    why: "Adds audit settings, access reviews and controlled metadata change."
+    default: false
+    priority: 22
+
+  - key: hosting
+    type: choice
+    options: [cloud, on-premises]
+    question: "Will Essbase run on OCI (cloud) or on-premises?"
+    why: "Affects version features (hybrid mode, configuration) and operations."
+    default: cloud
+    priority: 23
+    applies: [essbase]
+
+  - key: epbcs_modules
+    type: list
+    question: "Should any EPBCS modules be used (financials, workforce, capital, projects), or a custom application?"
+    why: "Modules bring predefined dimensions, forms and rules; custom gives full control."
+    default: []
+    priority: 24
+    applies: [epbcs]
+
+  - key: forecast_horizon_months
+    type: int
+    question: "How many months does the forecast cover?"
+    why: "Sets the rolling forecast window and substitution variables."
+    default: 12
+    priority: 25
+    when: "rolling_forecast or 'Forecast' in (scenarios or [])"
+
+  - key: metadata_source
+    type: choice
+    options: [EDMCS, source system, manual]
+    question: "Where are hierarchies (metadata) maintained: EDMCS, the source system, or by hand?"
+    why: "Determines metadata load design and governance controls."
+    default: source system
+    priority: 26

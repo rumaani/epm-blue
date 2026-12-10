@@ -1,0 +1,14 @@
+Northwind Retail - FP&A planning requirements (synthetic sample)
+
+Finance needs a monthly rolling 18-month forecast by cost center and product line, in USD and GBP, with plan approval by region.
+We have about 400 cost centers and 1,200 products, rolling up to 4 regions.
+The annual budget is prepared once a year; the forecast is refreshed every month.
+Actuals load nightly from Oracle EBS and users must be able to drill through to the GL.
+Around 250 planners will use EPBCS, mostly in the last week of each cycle.
+Fiscal year starts in July.
+Managers should only see their own cost centers.
+We need to keep 3 years of actuals history.
+Headcount and salary planning is done in a separate HR tool and is out of scope.
+Shared IT and facilities costs are allocated to cost centers based on headcount.
+Finance leadership wants variance analysis of actual vs forecast in Smart View and dashboards.
+SOX controls apply to the forecast submission process.

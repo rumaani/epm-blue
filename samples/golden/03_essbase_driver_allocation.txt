@@ -1,0 +1,10 @@
+Fabrikam Manufacturing - plant cost planning (synthetic sample)
+
+Plant controllers need to enter a driver-based budget for each of 35 plants using Essbase 21c on-premises.
+Budget is calculated from volumes and rates, and controllers adjust rates during the cycle.
+Corporate overhead and shared services costs must be allocated to plants based on machine hours.
+The budget is in EUR only; the fiscal year is the calendar year.
+Actuals come monthly from SAP via flat files.
+We plan one budget year plus two out-years and keep 2 years of history.
+About 60 users enter data and run reports.
+Plan should be seeded from prior year actuals.
