@@ -191,7 +191,8 @@ def calc_scripts(model: AppModel, folder: Path) -> list[Path]:
                      "   Add custom logic here only if translation needs more than the standard rule. */"]
         elif d.startswith("translate"):
             reps = [x for x in model.application.currencies]
-            body += [f"FIX({', '.join(fixed + ['&CurYr', '@LEVMBRS(\"Entity\", 0)', '@LEVMBRS(\"Period\", 0)'])})"]
+            fix = ", ".join(fixed + ["&CurYr", '@LEVMBRS("Entity", 0)', '@LEVMBRS("Period", 0)'])
+            body.append(f"FIX({fix})")
             for r in reps:
                 body.append(f'    "{r}" = "Local" * "FX_Rate_Avg"->"Local"; /* TODO: rate by entity currency; balance accounts use FX_Rate_End */')
             body.append("ENDFIX")
