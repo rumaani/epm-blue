@@ -25,7 +25,10 @@ RFP / SOW / workshop notes ──► questions you take back to the client ─�
 
 ## Install
 
+Repository: https://github.com/rumaani/epm-blue (the Python package is `epm-blueprint`; the command is `epmbp`).
+
 ```bash
+git clone https://github.com/rumaani/epm-blue && cd epm-blue
 pip install .            # or: uv pip install .
 pip install ".[mcp]"     # adds the MCP server
 epmbp --version

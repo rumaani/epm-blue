@@ -17,6 +17,9 @@ dependencies = [
   "python-docx>=1.1",
 ]
 
+[project.urls]
+Repository = "https://github.com/rumaani/epm-blue"
+
 [project.optional-dependencies]
 mcp = ["mcp>=1.2"]
 dev = ["pytest>=8"]
